@@ -91,7 +91,7 @@ fi
 
 echo
 echo "Step 2: Running demo query..."
-python rag_cli.py --query "What is Procyon and what are its main features?" --k 5 --max-tokens 100 --temperature 0.1
+python rag_cli.py query --query "What is Procyon and what are its main features?" --max-tokens 100 --temperature 0.1
 if [ $? -ne 0 ]; then
     echo "ERROR: Demo query failed"
     exit 1
@@ -103,7 +103,7 @@ echo "    Demo completed successfully!"
 echo "========================================"
 echo
 echo "You can now run interactive queries with:"
-echo "  python rag_cli.py --query 'Your question'"
+echo "  python rag_cli.py query --query 'Your question'"
 echo
 echo "Or run interactive mode with:"
 echo "  python rag_cli.py"

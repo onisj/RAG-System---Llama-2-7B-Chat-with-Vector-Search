@@ -20,13 +20,12 @@ import pytest
 # Add src to path
 current_dir = Path(__file__).parent
 project_root = current_dir.parent
-src_path = project_root / "src"
-sys.path.insert(0, str(src_path))
+sys.path.insert(0, str(project_root))
 
 from rich.console import Console
 import click
 from click.testing import CliRunner
-import cli
+from src import cli
 
 console = Console()
 
@@ -80,12 +79,12 @@ class TestCLI:
         assert result.exit_code == 0
         assert "setup" in result.output
     
-    def test_convert_model_command_structure(self):
-        """Test convert-model command structure"""
+    def test_download_model_command_structure(self):
+        """Test download-model command structure"""
         runner = CliRunner()
-        result = runner.invoke(cli.cli, ['convert-model', '--help'])
+        result = runner.invoke(cli.cli, ['download-model', '--help'])
         assert result.exit_code == 0
-        assert "convert-model" in result.output
+        assert "download-model" in result.output
     
     def test_hardware_command_structure(self):
         """Test hardware command structure"""
@@ -126,7 +125,7 @@ class TestCLI:
         runner = CliRunner()
         result = runner.invoke(cli.cli, ['query', '--help'])
         assert result.exit_code == 0
-        assert "--k" in result.output
+        assert "--query" in result.output
         assert "--max-tokens" in result.output
         assert "--temperature" in result.output
         assert "--device" in result.output
@@ -140,10 +139,10 @@ class TestCLI:
         assert "--chunk-size" in result.output
         assert "--chunk-overlap" in result.output
     
-    def test_convert_model_parameters(self):
-        """Test convert-model command parameters"""
+    def test_download_model_parameters(self):
+        """Test download-model command parameters"""
         runner = CliRunner()
-        result = runner.invoke(cli.cli, ['convert-model', '--help'])
+        result = runner.invoke(cli.cli, ['download-model', '--help'])
         assert result.exit_code == 0
         assert "--model-name" in result.output
         assert "--skip-download" in result.output
@@ -159,7 +158,7 @@ def test_cli_integration():
     # Check for all main commands
     assert 'query' in result.output
     assert 'setup' in result.output
-    assert 'convert-model' in result.output
+    assert 'download-model' in result.output
     assert 'hardware' in result.output
     assert 'performance' in result.output
     assert 'demo' in result.output

@@ -60,13 +60,15 @@ from rich import box
 import logging
 from dotenv import load_dotenv
 import time
-import openvino as ov
 import psutil
+from huggingface_hub import snapshot_download
+from transformers import AutoModelForCausalLM, AutoTokenizer
+import torch
 
 # Load environment variables from .env file
 load_dotenv()
 
-from rag_pipeline import RAGEngine
+from src.rag_pipeline_native import RAGEngineNative
 
 # Configure logging for the CLI module
 logging.basicConfig(level=logging.INFO)
@@ -75,10 +77,18 @@ logger = logging.getLogger(__name__)
 # Initialize rich console for enhanced output
 console = Console()
 
+def initialize_rag_system(model_path: str, device: str = "AUTO", enable_monitoring: bool = True):
+    """Initialize RAG system with native Llama-2 engine"""
+    vector_store_path = "data/processed_data/vector_store"
+    
+    # Use Native Llama-2 RAG engine for all models
+    console.print("Using Native Llama-2 RAG engine (transformers)", style="blue")
+    return RAGEngineNative(model_path, vector_store_path, device)
+
 @click.group(invoke_without_command=True)
 @click.version_option(version="1.0.0")
-@click.option('--model-path', default='./models/llama-3.1-8b-int4/model.xml', 
-              help='Path to the converted INT4 model')
+@click.option('--model-path', default='./models/llama2-hf', 
+              help='Path to the model (native Llama-2 recommended)')
 @click.option('--vector-store-path', default='./data/processed_data/vector_store', 
               help='Path to the vector store')
 @click.option('--device', default='AUTO', 
@@ -142,32 +152,27 @@ def _run_query(model_path, vector_store_path, device, k, max_tokens, temperature
         
         # Initialize the RAG engine with the specified configuration
         console.print("Initializing RAG system...", style="bold blue")
-        rag_engine = RAGEngine(
-            model_path=model_path,
-            vector_store_path=vector_store_path,
-            device=device,
-            enable_monitoring=True
-        )
         
-        # Get system statistics for display
-        stats = rag_engine.get_stats()
+        # Initialize RAG engine using the new system
+        rag_engine = initialize_rag_system(model_path, device)
+        
         console.print(f"RAG system ready on device: {device}", style="green")
         
         # Single query mode - process one question and exit
-        response = rag_engine.query(
+        response_chunks = rag_engine.query(
             question=query,
-            k=k,
-            max_tokens=max_tokens,
+            max_new_tokens=max_tokens,
             temperature=temperature,
-            stream=not no_stream
+            enable_quality_validation=True
         )
         
+        # Collect response from generator
+        response = ""
+        for chunk in response_chunks:
+            response += chunk
+        
         # Display the response
-        if not no_stream:
-            console.print("\n[bold green]Response:[/bold green]")
-            console.print(response)
-        else:
-            console.print(f"\n[bold green]Response:[/bold green]\n{response}")
+        console.print(f"\n[bold green]Response:[/bold green]\n{response}")
             
     except Exception as e:
         console.print(f"Error during query: {str(e)}", style="red")
@@ -202,12 +207,24 @@ def _run_interactive_mode(model_path, vector_store_path, device, k, max_tokens, 
         
         # Initialize the RAG engine with the specified configuration
         console.print("Initializing RAG system...", style="bold blue")
-        rag_engine = RAGEngine(
-            model_path=model_path,
-            vector_store_path=vector_store_path,
-            device=device,
-            enable_monitoring=True
-        )
+        
+        # Choose the appropriate RAG engine based on the model path
+        if "int8" in model_path.lower():
+            console.print("Using INT8 optimized RAG engine", style="blue")
+            rag_engine = RAGEngineINT8(
+                model_path=model_path,
+                vector_store_path=vector_store_path,
+                device=device,
+                enable_monitoring=True
+            )
+        else:
+            console.print("Using INT4 RAG engine", style="blue")
+            rag_engine = RAGEngine(
+                model_path=model_path,
+                vector_store_path=vector_store_path,
+                device=device,
+                enable_monitoring=True
+            )
         
         # Get system statistics for display
         stats = rag_engine.get_stats()
@@ -273,8 +290,43 @@ def _run_interactive_mode(model_path, vector_store_path, device, k, max_tokens, 
         sys.exit(1)
 
 @cli.command()
-@click.option('--model-path', default='./models/llama-3.1-8b-int4/model.xml', 
-              help='Path to the converted INT4 model')
+@click.option('--query', required=True, help='Question to ask')
+@click.option('--model-path', default='./models/llama2-hf',
+              help='Path to the model (native Llama-2 recommended)')
+@click.option('--temperature', default=0.7, help='Generation temperature')
+@click.option('--max-tokens', default=256, help='Maximum tokens to generate')
+@click.option('--device', default='AUTO', help='Device to use (AUTO, CPU, GPU)')
+def query(query, model_path, temperature, max_tokens, device):
+    """Query the RAG system"""
+    try:
+        console.print("Initializing RAG system...", style="blue")
+        
+        # Initialize RAG system with appropriate engine
+        rag_engine = initialize_rag_system(model_path, device)
+        
+        console.print(f"RAG system ready on device: {device}", style="green")
+        
+        # Perform query
+        response_generator = rag_engine.query(
+            question=query,
+            temperature=temperature,
+            max_new_tokens=max_tokens
+        )
+        
+        # Consume the generator to get the response
+        response_text = ""
+        for chunk in response_generator:
+            response_text += chunk
+        
+        console.print(f"\nResponse: {response_text}", style="green")
+        
+    except Exception as e:
+        console.print(f"Error during query: {e}", style="red")
+        raise
+
+@cli.command()
+@click.option('--model-path', default='./models/llama2-hf', 
+              help='Path to the model (native Llama-2 recommended)')
 @click.option('--vector-store-path', default='./data/processed_data/vector_store', 
               help='Path to the vector store')
 @click.option('--device', default='AUTO', 
@@ -313,12 +365,7 @@ def performance(model_path, vector_store_path, device, duration, benchmark):
         
         # Initialize RAG engine with performance monitoring enabled
         console.print("Initializing RAG system with performance monitoring...", style="bold blue")
-        rag_engine = RAGEngine(
-            model_path=model_path,
-            vector_store_path=vector_store_path,
-            device=device,
-            enable_monitoring=True
-        )
+        rag_engine = initialize_rag_system(model_path, device)
         
         if benchmark:
             # Run comprehensive performance benchmark with predefined test queries
@@ -359,114 +406,28 @@ def hardware(detailed):
         console.print(f"CPU: {psutil.cpu_count()} cores")
         console.print(f"Memory: {psutil.virtual_memory().total / (1024**3):.1f} GB")
         
-        # Display OpenVINO version and available devices
-        console.print("\n[bold]OpenVINO Information:[/bold]")
-        core = ov.Core()
-        console.print(f"OpenVINO Version: {ov.__version__}")
-        console.print(f"Available Devices: {core.available_devices}")
+        # Display system information
+        console.print("\n[bold]System Information:[/bold]")
+        console.print(f"CPU: {psutil.cpu_count()} cores")
+        console.print(f"Memory: {psutil.virtual_memory().total / (1024**3):.1f} GB")
         
         # Initialize list to store GPU information
         gpu_info = []
-        gpu_devices = [d for d in core.available_devices if d.startswith("GPU")]
         
-        if gpu_devices:
-            console.print("\n[bold]GPU Information:[/bold]")
-            
-            # Process each detected GPU device
-            for i, gpu_device in enumerate(gpu_devices):
-                try:
-                    # Get the full device name for identification
-                    gpu_name = core.get_property(gpu_device, "FULL_DEVICE_NAME")
-                    console.print(f"GPU {i+1} ({gpu_device}): {gpu_name}")
-                    
-                    # Determine GPU compatibility based on manufacturer
-                    is_intel = any(keyword in gpu_name.lower() for keyword in ["intel", "uhd", "iris"])
-                    is_nvidia = any(keyword in gpu_name.lower() for keyword in ["nvidia", "rtx", "geforce"])
-                    is_compatible = is_intel or is_nvidia  # Support both NVIDIA and Intel GPUs
-                    
-                    # Initialize memory detection variables
-                    total_memory = 0
-                    memory_detected = False
-                    
-                    if detailed:
-                        # Method 1: Try OpenVINO GPU memory statistics
-                        try:
-                            gpu_memory = core.get_property(gpu_device, "GPU_MEMORY_STATISTICS")
-                            if gpu_memory:
-                                total_memory = gpu_memory.get("GPU_TOTAL_MEM_SIZE", 0) / (1024**3)
-                                if total_memory > 0:
-                                    memory_detected = True
-                                    console.print(f"  Memory: {total_memory:.1f} GB (via OpenVINO)", style="dim")
-                        except Exception as e:
-                            console.print(f"  OpenVINO memory detection failed: {e}", style="dim")
-                        
-                        # Method 2: Try alternative OpenVINO properties for memory detection
-                        if not memory_detected:
-                            for prop in ["GPU_MEMORY_SIZE", "DEVICE_MEMORY_SIZE", "MEMORY_SIZE"]:
-                                try:
-                                    memory_size = core.get_property(gpu_device, prop)
-                                    if isinstance(memory_size, (int, float)) and memory_size > 0:
-                                        total_memory = memory_size / (1024**3)
-                                        memory_detected = True
-                                        console.print(f"  Memory: {total_memory:.1f} GB (via {prop})", style="dim")
-                                        break
-                                except:
-                                    continue
-                        
-                        # Method 3: Fallback to nvidia-smi for NVIDIA GPUs
-                        if not memory_detected and is_nvidia:
-                            try:
-                                result = subprocess.run(
-                                    ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-                                    capture_output=True, text=True, check=True
-                                )
-                                memory_mb = int(result.stdout.strip().split('\n')[0])
-                                total_memory = memory_mb / 1024
-                                memory_detected = True
-                                console.print(f"  Memory: {total_memory:.1f} GB (via nvidia-smi)", style="dim")
-                            except Exception as e:
-                                console.print(f"  nvidia-smi memory detection failed: {e}", style="dim")
-                        
-                        # Method 4: Conservative estimate if all memory detection methods fail
-                        if not memory_detected:
-                            total_memory = 8.0
-                            console.print(f"  Memory: {total_memory:.1f} GB (conservative estimate)", style="dim")
-                    
-                    # Store GPU information for later analysis
-                    gpu_info.append({
-                        'device': gpu_device,
-                        'name': gpu_name,
-                        'memory': total_memory,
-                        'compatible': is_compatible
-                    })
-                    
-                    # Display compatibility status
-                    if is_compatible:
-                        console.print("NVIDIA GPU detected - OpenVINO support available", style="green")
-                        console.print("Hardware acceleration enabled", style="green")
-                    else:
-                        console.print("  Non-NVIDIA GPU (e.g., Intel UHD Graphics) - not supported", style="red")
-                
-                except Exception as e:
-                    # Handle errors during GPU information retrieval
-                    console.print(f"Could not get detailed GPU info for {gpu_device}: {e}", style="yellow")
-        
-        # Fallback detection for additional GPUs not detected by OpenVINO
-        if not gpu_info or not any(gpu['compatible'] for gpu in gpu_info):
-            console.print("\nChecking for additional GPUs via nvidia-smi...", style="dim")
-            additional_gpus = _detect_additional_gpus()
-            for i, gpu in enumerate(additional_gpus):
-                gpu_device = f"GPU.{i}"
-                console.print(f"GPU {len(gpu_info)+i+1} ({gpu_device}): {gpu['name']}")
-                console.print(f"Memory: {gpu['memory_gb']:.1f} GB (via nvidia-smi)", style="dim")
-                console.print("NVIDIA GPU detected - OpenVINO support available", style="green")
-                console.print("Hardware acceleration enabled", style="green")
-                gpu_info.append({
-                    'device': gpu_device,
-                    'name': gpu['name'],
-                    'memory': gpu['memory_gb'],
-                    'compatible': True
-                })
+        # Detect GPUs using nvidia-smi
+        console.print("\n[bold]GPU Information:[/bold]")
+        additional_gpus = _detect_additional_gpus()
+        for i, gpu in enumerate(additional_gpus):
+            gpu_device = f"GPU.{i}"
+            console.print(f"GPU {i+1} ({gpu_device}): {gpu['name']}")
+            console.print(f"Memory: {gpu['memory_gb']:.1f} GB (via nvidia-smi)", style="dim")
+            console.print("NVIDIA GPU detected - Hardware acceleration available", style="green")
+            gpu_info.append({
+                'device': gpu_device,
+                'name': gpu['name'],
+                'memory': gpu['memory_gb'],
+                'compatible': True
+            })
         
         # Show detailed GPU selection analysis if requested
         if detailed and gpu_info:
@@ -595,8 +556,8 @@ def setup(pdf_path, chunk_size, chunk_overlap, output_dir):
         output_dir: Directory to save processed data and vector store
     """
     try:
-        from document_processor import DocumentProcessor
-        from vector_store import VectorStore
+        from src.document_processor import DocumentProcessor
+        from src.vector_store import VectorStore
         
         console.print("Setting up RAG system...", style="bold blue")
         
@@ -638,35 +599,46 @@ def setup(pdf_path, chunk_size, chunk_overlap, output_dir):
         sys.exit(1)
 
 @cli.command()
-@click.option('--model-name', default='meta-llama/Llama-3.1-8B-Instruct',
+@click.option('--model-name', default='meta-llama/Llama-2-7b-chat-hf',
               help='Model name to download')
 @click.option('--skip-download', is_flag=True,
               help='Skip downloading if model already exists')
-def convert_model(model_name, skip_download):
-    """
-    Download and convert Llama-3.1 8B Instruct to INT4 using OpenVINO.
-    
-    This command downloads the specified model from Hugging Face and converts
-    it to an optimized INT4 format using OpenVINO for improved performance
-    and reduced memory usage.
-    
-    Args:
-        model_name: Name of the model to download from Hugging Face
-        skip_download: Flag to skip download if model already exists locally
-    """
+def download_model(model_name, skip_download):
+    """Download models from Hugging Face Hub"""
     try:
-        from model_converter import ModelConverter
+        console.print(Panel.fit(
+            "📥 Model Download",
+            style="blue"
+        ))
         
-        # Create converter instance with the specified model
-        converter = ModelConverter(model_name=model_name)
+        # Determine model path
+        model_path = "models/llama2-hf"
         
-        # Run the complete conversion pipeline
-        converter.run_conversion_pipeline(skip_download=skip_download)
+        if skip_download:
+            if not os.path.exists(model_path):
+                console.print(f"❌ Model not found at {model_path}", style="red")
+                console.print("Run without --skip-download to download the model first.", style="yellow")
+                return
+            else:
+                console.print(f"✅ Model already exists at {model_path}", style="green")
+                return
+        else:
+            # Download model from Hugging Face Hub
+            console.print(f"📥 Downloading {model_name}...", style="blue")
+            
+            # Download model
+            snapshot_download(
+                repo_id=model_name,
+                local_dir=model_path,
+                local_dir_use_symlinks=False
+            )
+            
+            console.print(f"✅ Model downloaded to {model_path}", style="green")
+            console.print("No conversion needed - using native transformers!", style="green")
         
     except Exception as e:
-        # Handle errors during model conversion
-        console.print(f"Model conversion failed: {e}!!!", style="red")
-        sys.exit(1) # type: ignore[reportAttributeAccessIssue]
+        console.print(f"❌ Download failed: {e}", style="red")
+        raise
 
 @cli.command()
 def demo():
@@ -679,10 +651,10 @@ def demo():
     """
     try:
         # Define paths for model and vector store
-        model_path = './models/llama-3.1-8b-int4/model.xml'
+        model_path = './models/llama2-hf'
         vector_store_path = './data/processed_data/vector_store'
         
-        # Validate that the model file exists
+        # Validate that the model directory exists
         if not os.path.exists(model_path):
             console.print("Model not found. Run 'python rag_cli.py convert-model' first.", style="red")
             sys.exit(1)
@@ -694,11 +666,7 @@ def demo():
         
         # Initialize RAG engine for demo
         console.print("Starting RAG demo...", style="bold blue")
-        rag_engine = RAGEngine(
-            model_path=model_path,
-            vector_store_path=vector_store_path,
-            device="AUTO"
-        )
+        rag_engine = initialize_rag_system(model_path, "AUTO")
         
         # Define demonstration questions to showcase system capabilities
         demo_questions = [
@@ -714,13 +682,21 @@ def demo():
             console.print(f"{'='*60}", style="dim")
             
             # Query the RAG system with the demo question
-            response = rag_engine.query(
+            response_generator = rag_engine.query(
                 question=question,
                 k=3,
-                max_tokens=256,
+                max_new_tokens=256,
                 temperature=0.7,
-                stream=True
+                enable_quality_validation=True
             )
+            
+            # Collect response chunks
+            response_text = ""
+            for chunk in response_generator:
+                response_text += chunk
+                console.print(chunk, end="", style="green")
+            
+            console.print()  # New line after response
             
             console.print(f"\nDemo {i} completed", style="green")
         
@@ -811,14 +787,18 @@ def _run_performance_benchmark(rag_engine):
         
         # Measure query processing time
         start_time = time.time()
-        response = rag_engine.query(
+        response_chunks = rag_engine.query(
             question=query,
-            k=3,
-            max_tokens=256,
+            max_new_tokens=256,
             temperature=0.7,
-            stream=False
+            enable_quality_validation=False
         )
         end_time = time.time()
+        
+        # Collect response from generator
+        response = ""
+        for chunk in response_chunks:
+            response += chunk
         
         # Calculate performance metrics for this query
         query_time = end_time - start_time

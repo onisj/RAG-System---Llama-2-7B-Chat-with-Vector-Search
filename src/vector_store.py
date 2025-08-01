@@ -459,9 +459,23 @@ class VectorStore:
                 
                 # Handle timeout and error cases gracefully
                 if load_thread.is_alive():
-                    console.print("FAISS load timed out, skipping index load", style="yellow")
+                    console.print("FAISS load timed out, attempting to load without timeout", style="yellow")
+                    # Try to load without timeout
+                    try:
+                        self.index = faiss.read_index(str(index_path))
+                        console.print("FAISS index loaded successfully (without timeout)", style="green")
+                    except Exception as e:
+                        console.print(f"FAISS load failed even without timeout: {e}", style="red")
+                        raise RuntimeError(f"Failed to load FAISS index: {e}")
                 elif not result["success"]:
-                    console.print(f"FAISS load failed: {result['error']}, skipping index load", style="yellow")
+                    console.print(f"FAISS load failed: {result['error']}, attempting to load without timeout", style="yellow")
+                    # Try to load without timeout
+                    try:
+                        self.index = faiss.read_index(str(index_path))
+                        console.print("FAISS index loaded successfully (without timeout)", style="green")
+                    except Exception as e:
+                        console.print(f"FAISS load failed even without timeout: {e}", style="red")
+                        raise RuntimeError(f"Failed to load FAISS index: {e}")
                 else:
                     self.index = result["index"]
                     console.print("FAISS index loaded successfully", style="green")
