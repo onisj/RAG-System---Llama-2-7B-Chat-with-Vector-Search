@@ -38,7 +38,7 @@ def test_model_loading():
         tokenizer = AutoTokenizer.from_pretrained(model_path)
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
-        console.print("✅ Tokenizer loaded successfully", style="green")
+        console.print("Tokenizer loaded successfully", style="green")
         
         # Test model loading
         console.print("Testing model loading...", style="blue")
@@ -48,7 +48,7 @@ def test_model_loading():
             device_map="auto",
             trust_remote_code=True
         )
-        console.print("✅ Model loaded successfully", style="green")
+        console.print("Model loaded successfully", style="green")
         
         # Test basic generation
         console.print("Testing basic generation...", style="blue")
@@ -67,7 +67,7 @@ def test_model_loading():
             )
         
         generated_text = tokenizer.decode(outputs[0], skip_special_tokens=True)
-        console.print("✅ Generation test passed", style="green")
+        console.print("Generation test passed", style="green")
         # Escape special characters for Rich
         safe_text = generated_text.replace("[", "\\[").replace("]", "\\]")
         console.print(f"Generated text: {safe_text[:100]}...", style="dim")

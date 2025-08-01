@@ -37,7 +37,7 @@ def test_llama2_direct():
             trust_remote_code=True
         )
         
-        console.print("✅ Model loaded successfully", style="green")
+        console.print("Model loaded successfully", style="green")
         
         # Get device
         device = next(model.parameters()).device
@@ -51,7 +51,7 @@ def test_llama2_direct():
         ]
         
         for i, prompt in enumerate(test_prompts, 1):
-            print(f"\n🧪 Test {i}: {prompt}")
+            print(f"\n Test {i}: {prompt}")
             
             # Tokenize
             inputs = tokenizer(prompt, return_tensors="pt", max_length=256, truncation=True)
@@ -73,10 +73,10 @@ def test_llama2_direct():
             generated_text = tokenizer.decode(outputs[0], skip_special_tokens=True)
             print(f"Generated: {generated_text}")
         
-        console.print(Panel.fit("✅ Llama-2 model works correctly with transformers!", style="green"))
+        console.print(Panel.fit("Llama-2 model works correctly with transformers!", style="green"))
         
     except Exception as e:
-        print(f"❌ Error: {str(e)}")
+        print(f"Error: {str(e)}")
         raise
 
 if __name__ == "__main__":

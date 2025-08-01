@@ -56,7 +56,7 @@ def test_simple_generation():
             trust_remote_code=True
         )
         
-        console.print("✅ Model loaded successfully", style="green")
+        console.print("Model loaded successfully", style="green")
         
         # Test each prompt
         for i, prompt in enumerate(test_prompts, 1):

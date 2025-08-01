@@ -607,7 +607,7 @@ def download_model(model_name, skip_download):
     """Download models from Hugging Face Hub"""
     try:
         console.print(Panel.fit(
-            "📥 Model Download",
+            "Model Download",
             style="blue"
         ))
         
@@ -616,15 +616,15 @@ def download_model(model_name, skip_download):
         
         if skip_download:
             if not os.path.exists(model_path):
-                console.print(f"❌ Model not found at {model_path}", style="red")
+                console.print(f"Model not found at {model_path}", style="red")
                 console.print("Run without --skip-download to download the model first.", style="yellow")
                 return
             else:
-                console.print(f"✅ Model already exists at {model_path}", style="green")
+                console.print(f"Model already exists at {model_path}", style="green")
                 return
         else:
             # Download model from Hugging Face Hub
-            console.print(f"📥 Downloading {model_name}...", style="blue")
+            console.print(f"Downloading {model_name}...", style="blue")
             
             # Download model
             snapshot_download(
@@ -633,11 +633,11 @@ def download_model(model_name, skip_download):
                 local_dir_use_symlinks=False
             )
             
-            console.print(f"✅ Model downloaded to {model_path}", style="green")
+            console.print(f"Model downloaded to {model_path}", style="green")
             console.print("No conversion needed - using native transformers!", style="green")
         
     except Exception as e:
-        console.print(f"❌ Download failed: {e}", style="red")
+        console.print(f"Download failed: {e}", style="red")
         raise
 
 @cli.command()

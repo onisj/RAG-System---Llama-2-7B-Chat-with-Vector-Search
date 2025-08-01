@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Native RAG Pipeline for Llama-2 with Quality Validation
 
@@ -36,7 +35,7 @@ class RAGEngineNative:
         self._load_model()
         self._load_vector_store()
         
-        console.print("✅ Native RAG Engine initialized successfully", style="green")
+        console.print("Native RAG Engine initialized successfully", style="green")
     
     def _load_model(self):
         """Load Llama-2 model and tokenizer"""
@@ -54,10 +53,10 @@ class RAGEngineNative:
                 trust_remote_code=True
             )
             
-            console.print("✅ Model loaded successfully", style="green")
+            console.print("Model loaded successfully", style="green")
             
         except Exception as e:
-            console.print(f"❌ Error loading model: {e}", style="red")
+            console.print(f"Error loading model: {e}", style="red")
             raise
     
     def _load_vector_store(self):
@@ -78,10 +77,10 @@ class RAGEngineNative:
             with open(documents_path, 'r', encoding='utf-8') as f:
                 self.metadata = json.load(f)
             
-            console.print(f"✅ Vector store loaded with {len(self.metadata)} chunks", style="green")
+            console.print(f"Vector store loaded with {len(self.metadata)} chunks", style="green")
             
         except Exception as e:
-            console.print(f"❌ Error loading vector store: {e}", style="red")
+            console.print(f"Error loading vector store: {e}", style="red")
             raise
     
     def _create_prompt(self, query: str, context: str) -> str:
@@ -134,7 +133,7 @@ class RAGEngineNative:
             return response
             
         except Exception as e:
-            console.print(f"❌ Error generating response: {e}", style="red")
+            console.print(f"Error generating response: {e}", style="red")
             return f"Error generating response: {e}"
     
     def _retrieve_context(self, query: str, k: int = 5) -> str:
@@ -159,7 +158,7 @@ class RAGEngineNative:
             return context
             
         except Exception as e:
-            console.print(f"❌ Error retrieving context: {e}", style="red")
+            console.print(f"Error retrieving context: {e}", style="red")
             return ""
     
     def query(self, question: str, k: int = 5, max_new_tokens: int = 512, 
@@ -189,7 +188,7 @@ class RAGEngineNative:
             
             # If response is not acceptable, try to improve it
             if not is_acceptable:
-                console.print("⚠️ Response quality below threshold, attempting improvement...", style="yellow")
+                console.print("Response quality below threshold, attempting improvement...", style="yellow")
                 improved_response = self.quality_validator.improve_response(response, metrics)
                 
                 # Validate improved response
@@ -201,7 +200,7 @@ class RAGEngineNative:
                     response = improved_response
                     metrics = improved_metrics
                 else:
-                    console.print("⚠️ Could not improve response quality", style="yellow")
+                    console.print("Could not improve response quality", style="yellow")
             
             # Show quality report if requested
             if show_quality_report:

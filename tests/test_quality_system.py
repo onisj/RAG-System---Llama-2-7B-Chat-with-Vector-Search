@@ -165,7 +165,7 @@ def test_filtering_system():
             response, "Test query", "Test context"
         )
         
-        status = "✅ ACCEPTED" if is_acceptable else "❌ FILTERED"
+        status = "ACCEPTED" if is_acceptable else "FILTERED"
         console.print(f"Test {i}: {status} - {response[:50]}...")
         
         if not is_acceptable:
@@ -194,11 +194,11 @@ def display_summary(quality_results, rag_results):
     # Overall assessment
     console.print(f"\n[bold]Overall Assessment:[/bold]")
     if avg_quality_score >= 0.7 and acceptable_count >= len(quality_results) * 0.8:
-        console.print("✅ EXCELLENT: Quality system working well!", style="bold green")
+        console.print("EXCELLENT: Quality system working well!", style="bold green")
     elif avg_quality_score >= 0.5 and acceptable_count >= len(quality_results) * 0.6:
-        console.print("⚠️ GOOD: Quality system working with some issues", style="bold yellow")
+        console.print("GOOD: Quality system working with some issues", style="bold yellow")
     else:
-        console.print("❌ NEEDS IMPROVEMENT: Quality system needs tuning", style="bold red")
+        console.print("NEEDS IMPROVEMENT: Quality system needs tuning", style="bold red")
 
 def main():
     """Run all quality system tests"""
@@ -229,7 +229,7 @@ def main():
     # Display summary
     display_summary(quality_results, rag_results)
     
-    console.print("\n✅ Quality system test completed successfully!", style="bold green")
+    console.print("\nQuality system test completed successfully!", style="bold green")
 
 if __name__ == "__main__":
     main() 

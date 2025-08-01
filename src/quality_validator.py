@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Quality Validation and Response Filtering Module
 
@@ -271,17 +270,17 @@ class QualityValidator:
         table.add_column("Status", style="green")
         
         table.add_row("Overall Score", f"{metrics.overall_score:.2f}", 
-                     "✅ Good" if metrics.overall_score >= 0.7 else "⚠️ Needs Improvement")
+                     "Good" if metrics.overall_score >= 0.7 else "⚠️ Needs Improvement")
         table.add_row("Relevance", f"{metrics.relevance_score:.2f}",
-                     "✅ Good" if metrics.relevance_score >= 0.6 else "⚠️ Low")
+                     "Good" if metrics.relevance_score >= 0.6 else "⚠️ Low")
         table.add_row("Coherence", f"{metrics.coherence_score:.2f}",
-                     "✅ Good" if metrics.coherence_score >= 0.7 else "⚠️ Needs Work")
+                     "Good" if metrics.coherence_score >= 0.7 else "⚠️ Needs Work")
         table.add_row("Completeness", f"{metrics.completeness_score:.2f}",
-                     "✅ Good" if metrics.completeness_score >= 0.6 else "⚠️ Incomplete")
+                     "Good" if metrics.completeness_score >= 0.6 else "⚠️ Incomplete")
         table.add_row("Length", f"{metrics.length_score:.2f}",
-                     "✅ Good" if metrics.length_score >= 0.7 else "⚠️ Too Short/Long")
+                     "Good" if metrics.length_score >= 0.7 else "⚠️ Too Short/Long")
         table.add_row("Repetition", f"{metrics.repetition_score:.2f}",
-                     "✅ Good" if metrics.repetition_score >= 0.7 else "⚠️ Repetitive")
+                     "Good" if metrics.repetition_score >= 0.7 else "⚠️ Repetitive")
         
         console.print(table)
         
@@ -327,5 +326,5 @@ def create_quality_config(output_path: str = "quality_config.json"):
     with open(output_path, 'w') as f:
         json.dump(config, f, indent=2)
     
-    console.print(f"✅ Quality configuration created: {output_path}")
+    console.print(f"Quality configuration created: {output_path}")
     return config 
